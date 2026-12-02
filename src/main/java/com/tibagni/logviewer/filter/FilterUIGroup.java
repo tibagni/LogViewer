@@ -19,7 +19,10 @@ import com.tibagni.logviewer.view.TriStateCheckbox;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import java.awt.geom.RoundRectangle2D;
+import java.awt.event.AdjustmentEvent;
+import java.awt.event.AdjustmentListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -28,6 +31,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.awt.geom.RoundRectangle2D;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
@@ -51,9 +55,18 @@ class FilterUIGroup extends JPanel {
   private final TriStateCheckbox selectAllCb = createToolbarComponent(
       new TriStateCheckbox());
   private final JPanel optionsPane;
+  private final JPanel groupActionsPane;
   private final ReorderableCheckBoxList<Filter> list;
   private final FilterCellRenderer cellRenderer;
   private final FilterListSearchHandler listSearchHandler;
+  private JScrollPane parentScrollPane;
+  private final AdjustmentListener scrollListener = this::onHorizontalScroll;
+  private final ComponentAdapter resizeListener = new ComponentAdapter() {
+    @Override
+    public void componentResized(ComponentEvent e) {
+      updateActionsPanePosition();
+    }
+  };
 
   private final Supplier<FilterContextTag> contextTagSupplier;
   private final Supplier<FiltersList.FiltersListener> listenerSupplier;
@@ -101,6 +114,10 @@ class FilterUIGroup extends JPanel {
     list.setOpaque(false);
     list.setCellRenderer(cellRenderer);
 
+    groupActionsPane = new JPanel(
+        new FlowLayout(FlowLayout.TRAILING, UIScaleUtils.dip(2), 0));
+    groupActionsPane.setOpaque(false);
+
     optionsPane = buildGroupHeaderToolbar();
 
     add(optionsPane, BorderLayout.NORTH);
@@ -114,6 +131,47 @@ class FilterUIGroup extends JPanel {
     setListData(filters);
     configureContextActions();
     updateActionPaneButtons();
+  }
+
+  @Override
+  public void addNotify() {
+    super.addNotify();
+    attachScrollPaneListeners();
+  }
+
+  @Override
+  public void removeNotify() {
+    detachScrollPaneListeners();
+    super.removeNotify();
+  }
+
+  private void attachScrollPaneListeners() {
+    detachScrollPaneListeners();
+    parentScrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+    if (parentScrollPane != null) {
+      parentScrollPane.getHorizontalScrollBar().addAdjustmentListener(scrollListener);
+      parentScrollPane.getViewport().addComponentListener(resizeListener);
+      updateActionsPanePosition();
+    }
+  }
+
+  private void detachScrollPaneListeners() {
+    if (parentScrollPane != null) {
+      parentScrollPane.getHorizontalScrollBar().removeAdjustmentListener(scrollListener);
+      parentScrollPane.getViewport().removeComponentListener(resizeListener);
+      parentScrollPane = null;
+    }
+  }
+
+  private void onHorizontalScroll(AdjustmentEvent e) {
+    updateActionsPanePosition();
+  }
+
+  private void updateActionsPanePosition() {
+    if (optionsPane != null) {
+      optionsPane.revalidate();
+      optionsPane.repaint();
+    }
   }
 
   /**
@@ -143,9 +201,6 @@ class FilterUIGroup extends JPanel {
 
     configureToolbarButtonListeners();
 
-    JPanel groupActionsPane = new JPanel(
-        new FlowLayout(FlowLayout.TRAILING, UIScaleUtils.dip(2), 0));
-    groupActionsPane.setOpaque(false);
     groupActionsPane.add(selectAllCb);
     groupActionsPane.add(saveBtn);
     groupActionsPane.add(addBtn);
@@ -153,10 +208,50 @@ class FilterUIGroup extends JPanel {
     groupActionsPane.add(nextBtn);
     groupActionsPane.add(closeBtn);
 
-    JPanel headerToolbar = new JPanel(new BorderLayout());
+    JPanel headerToolbar = new JPanel(null) {
+      @Override
+      public Dimension getPreferredSize() {
+        Dimension hidePref = hideGroupBtn.getPreferredSize();
+        Dimension actionsPref = groupActionsPane.getPreferredSize();
+        Insets insets = getInsets();
+        int width = hidePref.width + actionsPref.width + insets.left + insets.right;
+        int height = Math.max(hidePref.height, actionsPref.height) + insets.top + insets.bottom;
+        return new Dimension(width, height);
+      }
+
+      @Override
+      public void doLayout() {
+        Insets insets = getInsets();
+        int w = getWidth() - insets.left - insets.right;
+        int h = getHeight() - insets.top - insets.bottom;
+
+        Dimension hidePref = hideGroupBtn.getPreferredSize();
+        hideGroupBtn.setBounds(
+            insets.left,
+            insets.top + (h - hidePref.height) / 2,
+            hidePref.width,
+            hidePref.height);
+
+        Dimension actionsPref = groupActionsPane.getPreferredSize();
+        int actionsW = actionsPref.width;
+        int actionsH = actionsPref.height;
+        int actionsY = insets.top + (h - actionsH) / 2;
+
+        int rightEdge = insets.left + w;
+        if (parentScrollPane != null && parentScrollPane.getViewport() != null) {
+          Rectangle viewRect = parentScrollPane.getViewport().getViewRect();
+          Point groupOrigin = SwingUtilities.convertPoint(this, 0, 0, parentScrollPane.getViewport().getView());
+          rightEdge = viewRect.x + viewRect.width - groupOrigin.x - insets.right;
+          rightEdge = Math.min(rightEdge, insets.left + w);
+        }
+
+        int actionsX = Math.max(insets.left + hidePref.width, rightEdge - actionsW);
+        groupActionsPane.setBounds(actionsX, actionsY, actionsW, actionsH);
+      }
+    };
     headerToolbar.setOpaque(false);
-    headerToolbar.add(hideGroupBtn, BorderLayout.WEST);
-    headerToolbar.add(groupActionsPane, BorderLayout.EAST);
+    headerToolbar.add(hideGroupBtn);
+    headerToolbar.add(groupActionsPane);
     return headerToolbar;
   }
 
