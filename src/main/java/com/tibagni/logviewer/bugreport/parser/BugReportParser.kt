@@ -27,8 +27,9 @@ class BugReportParserImpl(private val sectionParsers: List<BugReportSectionParse
       progressReporter.onProgress(progress.toInt(), "Parsing ${it.name}")
       wrapProfiler(it.name) { it.parse(bugreportPath, bugReportText) }
     }
+    val rawSections = RawDumpstateSections.read(bugReportText, sections.map { it.sectionName }.toSet())
     progressReporter.onProgress(100, "Done!")
 
-    return BugReport(bugReportText, sections)
+    return BugReport(bugReportText, sections + rawSections)
   }
 }

@@ -365,6 +365,16 @@ public final class I18n {
 
   // Bugreport View & Sections
   public static final String BUGREPORT_SECTIONS_TITLE = "bugreport.sections_title";
+  public static final String BUGREPORT_SECTION_FILTER = "bugreport.section_filter";
+  public static final String BUGREPORT_SEARCH_REPORT = "bugreport.search_report";
+  public static final String BUGREPORT_SEARCH_BUTTON = "bugreport.search_button";
+  public static final String BUGREPORT_SEARCH_RESULTS = "bugreport.search_results";
+  public static final String BUGREPORT_SEARCH_NO_REPORT = "bugreport.search_no_report";
+  public static final String BUGREPORT_SEARCH_INSTRUCTION = "bugreport.search_instruction";
+  public static final String BUGREPORT_DASHBOARD = "bugreport.dashboard";
+  public static final String BUGREPORT_RAW_SECTION = "bugreport.raw_section";
+  public static final String BUGREPORT_METRIC = "bugreport.metric";
+  public static final String BUGREPORT_VALUE = "bugreport.value";
   public static final String BUGREPORT_NO_SECTION_SELECTED = "bugreport.no_section_selected";
   public static final String BUGREPORT_OPEN_HINT = "bugreport.open_hint";
   public static final String BUGREPORT_EMPTY_CARD_TITLE = "bugreport.empty.card_title";
