@@ -108,6 +108,17 @@ class LogsRepositoryTests {
     assertEquals(0, logsRepository.currentlyOpenedLogs.size)
   }
 
+  @Test
+  fun testOpenBugreportWithoutLogcat() {
+    val files = createTempLogEmptyFiles("bugreport")
+    files[0].writeText("Bugreport format version: 2.0\n------ MEMORY INFO ------\nMemTotal: 123\n")
+    logsRepository.openLogFiles(files, StandardCharsets.UTF_8, mockProgressReporter)
+    assertTrue(logsRepository.currentlyOpenedLogs.isEmpty())
+    assertEquals(files.toList(), logsRepository.currentlyOpenedLogFiles)
+    assertEquals(1, logsRepository.potentialBugReports.size)
+    assertTrue(logsRepository.lastSkippedLogFiles.isEmpty())
+  }
+
   @Test(expected = OpenLogsException::class)
   fun testOpenLogFilesInvalidFiles() {
     val temporaryInvalidLogFile = File("invalid")

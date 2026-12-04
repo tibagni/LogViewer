@@ -27,6 +27,23 @@ import javax.swing.JTable
 class BugReportViewTests {
 
   @Test
+  fun testSidebarFilterAndReload() {
+    javax.swing.SwingUtilities.invokeAndWait {
+      val view = BugReportViewImpl(mock(MainView::class.java))
+      val report = BugReport("", listOf(object : BugReportSection("Test Memory") {}, object : BugReportSection("Test CPU") {}))
+      view.showBugReport(report)
+      view.sectionFilter.text = "cpu"
+      assertEquals(1, view.sectionsListModel.size())
+      assertEquals("Test CPU", view.sectionsList.selectedValue)
+      view.sectionFilter.text = ""
+      assertEquals(2, view.sectionsListModel.size())
+      assertEquals("Test CPU", view.sectionsList.selectedValue)
+      view.showBugReport(BugReport("", listOf(object : BugReportSection("New") {})))
+      assertEquals("New", view.sectionsList.selectedValue)
+    }
+  }
+
+  @Test
   fun testInitialUiStructure() {
     val mockMain = mock(MainView::class.java)
     val view = BugReportViewImpl(mockMain)

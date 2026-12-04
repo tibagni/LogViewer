@@ -8,6 +8,7 @@ import com.tibagni.logviewer.annotation.VisibleForTesting
 import com.tibagni.logviewer.bugreport.section.EmptyBugReportSection
 import com.tibagni.logviewer.bugreport.section.ui.SectionPanel
 import com.tibagni.logviewer.bugreport.section.ui.SectionPanelFactory
+import com.tibagni.logviewer.bugreport.section.ui.RawDumpstateSectionPanel
 import com.tibagni.logviewer.i18n.I18n
 import com.tibagni.logviewer.logger.Logger
 import com.tibagni.logviewer.util.StringUtils
@@ -17,6 +18,8 @@ import com.tibagni.logviewer.view.CardBorderUtils
 import com.tibagni.logviewer.view.CommonIcons
 import com.tibagni.logviewer.view.FileDrop
 import com.tibagni.logviewer.view.FlatButton
+import com.tibagni.logviewer.view.HintTextField
+import com.tibagni.logviewer.view.whenTextChanges
 import java.awt.BorderLayout
 import java.awt.Component
 import java.awt.Cursor
@@ -63,10 +66,14 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
   internal lateinit var sidebarPanel: JPanel
   @VisibleForTesting
   internal lateinit var sidebarHeaderLabel: JLabel
+  @VisibleForTesting
+  internal lateinit var sectionFilter: HintTextField
+  private lateinit var reportSearchPanel: ReportSearchPanel
+  private lateinit var reportSearchPresenter: ReportSearchPresenter
 
   private val sectionPanels = mutableMapOf<String, SectionPanel>()
   private var bugReport: BugReport? = null
-  private var currentlySelectedSection = -1
+  private var currentlySelectedSection: String? = null
 
   private val presenter: BugReportPresenter
 
@@ -80,6 +87,7 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
   init {
     buildUi()
     presenter = BugReportPresenterImpl(this, ServiceLocator.bugReportRepository)
+    reportSearchPresenter = ReportSearchPresenter(reportSearchPanel, ServiceLocator.bugReportRepository)
     sectionsList.addListSelectionListener { onSectionSelected() }
     updateEmptyStateText()
   }
@@ -106,15 +114,19 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
   }
 
   override fun onBugReportLoaded(bugreportPath: String, bugreportText: String) {
+    reportSearchPresenter.cancel()
+    reportSearchPanel.setReportAvailable(false)
     presenter.loadBugReport(bugreportPath, bugreportText)
   }
 
   override fun onBugReportClosed() {
     presenter.closeBugReport()
+    reportSearchPresenter.cancel()
+    reportSearchPanel.setReportAvailable(false)
     sectionsListModel.clear()
     sectionPanels.clear()
     this.bugReport = null
-    currentlySelectedSection = -1
+    currentlySelectedSection = null
     updateEmptyStateText()
     mainSplitPane.rightComponent = emptyPane
   }
@@ -141,10 +153,34 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
   }
 
   override fun showBugReport(bugReport: BugReport) {
-    sectionsListModel.clear()
-    bugReport.sections.forEach { sectionsListModel.addElement(it.sectionName) }
+    sectionsList.clearSelection()
+    sectionPanels.clear()
+    currentlySelectedSection = null
     this.bugReport = bugReport
-    sectionsList.selectedIndex = 0
+    reportSearchPresenter.cancel()
+    reportSearchPanel.setReportAvailable(true)
+    refreshSectionList()
+  }
+
+  private fun refreshSectionList() {
+    val selectedName = sectionsList.selectedValue
+    val names = bugReport?.sections?.map { it.sectionName }
+      ?.filter { it.contains(sectionFilter.text, ignoreCase = true) } ?: emptyList()
+    sectionsListModel.clear()
+    names.forEach { sectionsListModel.addElement(it) }
+    if (selectedName != null && selectedName in names) {
+      sectionsList.setSelectedValue(selectedName, true)
+    } else if (names.isNotEmpty()) {
+      sectionsList.selectedIndex = 0
+    }
+  }
+
+  private fun openSearchResult(result: ReportSearchResult) {
+    val section = result.section ?: return
+    if (sectionFilter.text.isNotEmpty()) sectionFilter.text = ""
+    sectionsList.setSelectedValue(section.sectionName, true)
+    (sectionPanels[section.sectionName] as? RawDumpstateSectionPanel)
+      ?.openAtOffset(result.offset - section.startOffset)
   }
 
   override fun showStartLoading() = mainView.showStartLoading("BR")
@@ -155,6 +191,7 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
   override fun finishLoading() = mainView.finishLoading("BR")
 
   override fun requestFinish(doFinish: () -> Unit) {
+    reportSearchPresenter.finish()
     presenter.finishing()
     doFinish()
   }
@@ -164,15 +201,15 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
 
     if (selected < 0) {
       // If there is nothing selected on sections list, show empty pane
-      currentlySelectedSection = -1
+      currentlySelectedSection = null
       updateEmptyStateText()
       mainSplitPane.rightComponent = emptyPane
       return
     }
 
-    if (selected != currentlySelectedSection) {
-      currentlySelectedSection = selected
-      val sectionName = sectionsListModel[selected]
+    val sectionName = sectionsListModel[selected]
+    if (sectionName != currentlySelectedSection) {
+      currentlySelectedSection = sectionName
       swapSectionPanel(sectionName)
     }
   }
@@ -231,16 +268,27 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
       }
       add(sidebarHeaderLabel, BorderLayout.WEST)
     }
-
+    sectionFilter = HintTextField(I18n.get(I18n.BUGREPORT_SECTION_FILTER)).apply {
+      whenTextChanges { refreshSectionList() }
+    }
     val scrollPane = JScrollPane(sectionsList).apply {
       border = BorderFactory.createEmptyBorder()
       viewportBorder = null
       verticalScrollBar.unitIncrement = 16
     }
 
+    val sectionsPane = JPanel(BorderLayout()).apply {
+      add(sectionFilter, BorderLayout.NORTH)
+      add(scrollPane, BorderLayout.CENTER)
+    }
+    reportSearchPanel = ReportSearchPanel({ reportSearchPresenter.search(it) }, ::openSearchResult)
+    val sidebarTabs = JTabbedPane().apply {
+      addTab(I18n.get(I18n.BUGREPORT_SECTIONS_TITLE), sectionsPane)
+      addTab(I18n.get(I18n.BUGREPORT_SEARCH_REPORT), reportSearchPanel)
+    }
     sidebarPanel = JPanel(BorderLayout()).apply {
       add(headerPanel, BorderLayout.NORTH)
-      add(scrollPane, BorderLayout.CENTER)
+      add(sidebarTabs, BorderLayout.CENTER)
       minimumSize = Dimension(UIScaleUtils.dip(180), UIScaleUtils.dip(150))
       preferredSize = Dimension(UIScaleUtils.dip(220), UIScaleUtils.dip(400))
     }

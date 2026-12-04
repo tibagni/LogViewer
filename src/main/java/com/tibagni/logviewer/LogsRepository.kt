@@ -92,7 +92,7 @@ class LogsRepositoryImpl : LogsRepository {
       _lastSkippedLogFiles.reset(logParser.logsSkipped)
       _potentialBugReports.reset(logParser.potentialBugReports)
 
-      if (parsedLogs.isNotEmpty()) {
+      if (parsedLogs.isNotEmpty() || _potentialBugReports.isNotEmpty()) {
         _currentlyOpenedLogFiles.reset(files)
       } else {
         _currentlyOpenedLogFiles.clear()

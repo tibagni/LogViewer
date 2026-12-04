@@ -8,6 +8,7 @@ import com.tibagni.logviewer.adb.AdbTerminalLauncher
 import com.tibagni.logviewer.bugreport.BugReportRepository
 import com.tibagni.logviewer.bugreport.BugReportRepositoryImpl
 import com.tibagni.logviewer.bugreport.parser.*
+import com.tibagni.logviewer.bugreport.section.VitalsSection
 import com.tibagni.logviewer.filter.FilterDuplicateUtils
 import com.tibagni.logviewer.filter.FilterDuplicateUtilsImpl
 import com.tibagni.logviewer.live.LiveLogsRepository
@@ -37,6 +38,9 @@ object ServiceLocator {
         listOf(
           BugreportInfoSectionParser(),
           SystemPropertiesSectionParser(),
+          VitalsSectionParser(VitalsSection.Kind.MEMORY),
+          VitalsSectionParser(VitalsSection.Kind.CPU),
+          VitalsSectionParser(VitalsSection.Kind.KERNEL),
           ApplicationPackagesSectionParser(),
           SystemHiddenPackagesSectionParser(),
           CarrierConfigSectionParser(),

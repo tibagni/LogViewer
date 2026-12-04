@@ -53,7 +53,7 @@ public class LogParser {
 
         if (!logEntriesFromFile.isEmpty()) {
           logEntries.addAll(logEntriesFromFile);
-        } else {
+        } else if (!potentialBugReports.containsKey(log)) {
           Logger.warning("Skipping " + log + " because it was empty");
           logsSkipped.add(log);
         }

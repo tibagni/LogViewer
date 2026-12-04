@@ -1294,6 +1294,19 @@ class LogViewerPresenterTests {
   }
 
   @Test
+  fun testLoadAndCloseBugreportWithoutLogs() {
+    val files = arrayOf(File("bugreport"))
+    `when`(mockLogsRepository.currentlyOpenedLogs).thenReturn(emptyList())
+    `when`(mockLogsRepository.potentialBugReports).thenReturn(mapOf("bugreport" to "report text"))
+    presenter.loadLogs(files)
+    verify(view).showOpenPotentialBugReport("bugreport", "report text")
+    verify(view, never()).showErrorMessage(any())
+    presenter.closeLogs()
+    verify(mockLogsRepository).closeLogs()
+    verify(view).closeCurrentlyOpenedBugReports()
+  }
+
+  @Test
   fun testLoadLogsWithoutBugreport() {
     val inputLogFiles = arrayOf(File("log"))
 
