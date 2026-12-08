@@ -1,11 +1,26 @@
 name: AI Code Review
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number to review"
+        required: true
+        type: string
+
+concurrency:
+  group: ai-review-${{ github.event.workflow_run.head_repository.full_name || github.repository }}-${{ github.event.workflow_run.head_branch || github.event.inputs.pr_number }}
+  cancel-in-progress: true
 
 jobs:
   review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -23,14 +38,89 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Resolve pull request metadata
+        id: resolve_pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PR_NUMBER: ${{ github.event.inputs.pr_number }}
+          WORKFLOW_HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          WORKFLOW_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WORKFLOW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          python3 - << 'EOF'
+          import json
+          import os
+          import subprocess
+          import sys
+          import urllib.parse
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          event_name = os.environ["EVENT_NAME"]
+          github_output = os.environ["GITHUB_OUTPUT"]
+
+          if event_name == "workflow_dispatch":
+              pr_num = os.environ.get("INPUT_PR_NUMBER", "").strip()
+              if not pr_num.isdigit():
+                  print(f"Error: Invalid pr_number '{pr_num}'", file=sys.stderr)
+                  sys.exit(1)
+              out = subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/pulls/{pr_num}"],
+                  text=True
+              )
+              pr = json.loads(out)
+          else:
+              owner = os.environ.get("WORKFLOW_HEAD_OWNER", "").strip()
+              branch = os.environ.get("WORKFLOW_HEAD_BRANCH", "").strip()
+              sha = os.environ.get("WORKFLOW_HEAD_SHA", "").strip()
+              if not owner or not branch or not sha:
+                  print("Missing head repository/branch metadata; skipping.")
+                  with open(github_output, "a", encoding="utf-8") as fh:
+                      fh.write("found=false\n")
+                  sys.exit(0)
+              query = urllib.parse.urlencode(
+                  {"state": "open", "head": f"{owner}:{branch}"}
+              )
+              out = subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/pulls?{query}"],
+                  text=True
+              )
+              matches = [
+                  p for p in json.loads(out)
+                  if p.get("head", {}).get("sha") == sha
+              ]
+              if not matches:
+                  print(
+                      f"No open PR at {sha} for {owner}:{branch} "
+                      f"(closed or superseded). Skipping."
+                  )
+                  with open(github_output, "a", encoding="utf-8") as fh:
+                      fh.write("found=false\n")
+                  sys.exit(0)
+              pr = matches[0]
+
+          with open(github_output, "a", encoding="utf-8") as fh:
+              fh.write("found=true\n")
+              fh.write(f"pr_number={pr['number']}\n")
+              fh.write(f"head_sha={pr['head']['sha']}\n")
+              fh.write(f"base_ref={pr['base']['ref']}\n")
+              fh.write(f"pr_author={pr['user']['login']}\n")
+          print(
+              f"Resolved PR #{pr['number']} "
+              f"({pr['user']['login']}, head={pr['head']['sha'][:7]})"
+          )
+          EOF
+
       - name: Run AI Code Review
+        if: steps.resolve_pr.outputs.found == 'true'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.GEMINI_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_REF: ${{ github.base_ref }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ steps.resolve_pr.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.resolve_pr.outputs.head_sha }}
+          BASE_REF: ${{ steps.resolve_pr.outputs.base_ref }}
+          PR_AUTHOR: ${{ steps.resolve_pr.outputs.pr_author }}
           AUTO_APPROVE_AUTHORS: ${{ vars.AUTO_APPROVE_AUTHORS || secrets.AUTO_APPROVE_AUTHORS || '' }}
         run: python3 scripts/ai_pr_review.py
