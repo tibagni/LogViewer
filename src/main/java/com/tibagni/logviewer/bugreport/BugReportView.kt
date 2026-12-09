@@ -66,8 +66,7 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
   internal lateinit var sidebarPanel: JPanel
   @VisibleForTesting
   internal lateinit var sidebarHeaderLabel: JLabel
-  @VisibleForTesting
-  internal lateinit var sectionFilter: HintTextField
+  private lateinit var sectionFilter: HintTextField
   private lateinit var reportSearchPanel: ReportSearchPanel
   private lateinit var reportSearchPresenter: ReportSearchPresenter
 
@@ -87,7 +86,11 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
   init {
     buildUi()
     presenter = BugReportPresenterImpl(this, ServiceLocator.bugReportRepository)
-    reportSearchPresenter = ReportSearchPresenter(reportSearchPanel, ServiceLocator.bugReportRepository)
+    reportSearchPresenter = ReportSearchPresenter(
+      reportSearchPanel,
+      ServiceLocator.bugReportRepository,
+      uiExecutor = { SwingUtilities.invokeLater(it) }
+    )
     sectionsList.addListSelectionListener { onSectionSelected() }
     updateEmptyStateText()
   }
@@ -173,6 +176,11 @@ class BugReportViewImpl(private val mainView: MainView) : BugReportView, BugRepo
     } else if (names.isNotEmpty()) {
       sectionsList.selectedIndex = 0
     }
+  }
+
+  @VisibleForTesting
+  internal fun filterSections(query: String) {
+    sectionFilter.text = query
   }
 
   private fun openSearchResult(result: ReportSearchResult) {

@@ -32,10 +32,10 @@ class BugReportViewTests {
       val view = BugReportViewImpl(mock(MainView::class.java))
       val report = BugReport("", listOf(object : BugReportSection("Test Memory") {}, object : BugReportSection("Test CPU") {}))
       view.showBugReport(report)
-      view.sectionFilter.text = "cpu"
+      view.filterSections("cpu")
       assertEquals(1, view.sectionsListModel.size())
       assertEquals("Test CPU", view.sectionsList.selectedValue)
-      view.sectionFilter.text = ""
+      view.filterSections("")
       assertEquals(2, view.sectionsListModel.size())
       assertEquals("Test CPU", view.sectionsList.selectedValue)
       view.showBugReport(BugReport("", listOf(object : BugReportSection("New") {})))

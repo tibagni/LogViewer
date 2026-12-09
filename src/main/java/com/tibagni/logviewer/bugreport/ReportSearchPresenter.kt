@@ -6,7 +6,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicLong
-import javax.swing.SwingUtilities
 
 internal interface ReportSearchView {
   fun showSearchInstruction()
@@ -19,7 +18,7 @@ internal class ReportSearchPresenter(
   private val view: ReportSearchView,
   private val repository: BugReportRepository,
   private val executor: ExecutorService = Executors.newSingleThreadExecutor(),
-  private val uiExecutor: Executor = Executor { SwingUtilities.invokeLater(it) }
+  private val uiExecutor: Executor
 ) {
   private val generation = AtomicLong()
   private var task: Future<*>? = null
