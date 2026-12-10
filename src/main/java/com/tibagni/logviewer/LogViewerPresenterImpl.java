@@ -246,7 +246,7 @@ public class LogViewerPresenterImpl extends AsyncPresenter implements LogViewerP
             view.showMyLogs(myLogsRepository.getLogs());
           }
 
-          if (logsRepository.getCurrentlyOpenedLogs().size() > 0) {
+          if (!logsRepository.getCurrentlyOpenedLogs().isEmpty() || !bugReports.isEmpty()) {
             String logsPath = FilenameUtils.getFullPath(logFiles[0].getAbsolutePath());
             view.showCurrentLogsLocation(logsPath);
             long appliedFiltersCount =
@@ -262,16 +262,16 @@ public class LogViewerPresenterImpl extends AsyncPresenter implements LogViewerP
               view.showSkippedLogsMessage(skippedLogs);
             }
 
-            if (bugReports.isEmpty()) {
-              view.closeCurrentlyOpenedBugReports();
-            } else {
-              // We only support opening one bugreport for now
-              Map.Entry<String, String> entry = bugReports.entrySet().iterator().next();
-              view.showOpenPotentialBugReport(entry.getKey(), entry.getValue());
-            }
           } else {
             view.showCurrentLogsLocation(null);
             view.showErrorMessage("No logs found");
+          }
+          if (bugReports.isEmpty()) {
+            view.closeCurrentlyOpenedBugReports();
+          } else {
+            // We only support opening one bugreport for now
+            Map.Entry<String, String> entry = bugReports.entrySet().iterator().next();
+            view.showOpenPotentialBugReport(entry.getKey(), entry.getValue());
           }
         });
       } catch (OpenLogsException e) {
@@ -300,7 +300,7 @@ public class LogViewerPresenterImpl extends AsyncPresenter implements LogViewerP
 
   @Override
   public void closeLogs() {
-    if (logsRepository.getCurrentlyOpenedLogs().isEmpty()) {
+    if (logsRepository.getCurrentlyOpenedLogs().isEmpty() && logsRepository.getPotentialBugReports().isEmpty()) {
       return;
     }
 

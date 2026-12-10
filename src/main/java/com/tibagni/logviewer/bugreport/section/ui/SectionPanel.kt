@@ -33,6 +33,7 @@ abstract class SectionPanel(
   internal var searchField: HintTextField? = null
   private var searchTimerTask: TimerTask? = null
   private var searchTimer: Timer? = null
+  private var suppressSearch = false
 
   @VisibleForTesting
   internal lateinit var titleLabel: JLabel
@@ -41,6 +42,7 @@ abstract class SectionPanel(
     buildUi()
 
     searchField?.whenTextChanges {
+      if (suppressSearch) return@whenTextChanges
       if (searchTimer == null) {
         searchTimer = Timer("search-timer", false)
       }
@@ -55,6 +57,16 @@ abstract class SectionPanel(
   }
 
   protected open fun onSearch(searchText: String) {}
+
+  protected fun setSearchTextSilently(text: String) {
+    searchTimerTask?.cancel()
+    suppressSearch = true
+    try {
+      searchField?.text = text
+    } finally {
+      suppressSearch = false
+    }
+  }
 
   private fun buildUi() {
     layout = GridBagLayout()

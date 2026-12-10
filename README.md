@@ -57,6 +57,17 @@ java -jar LogViewer-*-all.jar
   ```
 * **File Menu**: Select `Logs > Open Logs` to pick multiple log files at once.
 
+The **Bug Report** tab includes searchable system properties and dashboards for
+memory, CPU, and kernel log sections when present. Filter section names in the
+sidebar, or filter the selected dashboard's rows; its Raw section tab preserves
+unrecognized lines. The sidebar also lists searchable raw dumpstate sections and
+individual service dumps, including repeated sections. Search filters lines in
+the selected raw section; select and copy table rows to extract their contents.
+Separate binary and protobuf attachments are not decoded by these views.
+Use **Search report** in the sidebar to search all lines of the main text
+bugreport, then select a result to open its raw section at that line. The search
+is case-insensitive and does not search separate attachments.
+
 ### 3. Stream Live Device Logs
 Switch to the **Live Logs** tab, select your connected Android device, choose your desired buffers (`main`, `system`, `events`, `radio`, etc.), and click **Start Streaming**.
 
