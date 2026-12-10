@@ -7,11 +7,10 @@ import java.awt.BorderLayout
 import java.awt.GridBagConstraints
 import javax.swing.*
 import javax.swing.table.TableRowSorter
-import java.util.regex.Pattern
 
 class VitalsSectionPanel(private val section: VitalsSection) : SectionPanel(section.sectionName, true) {
-  internal val table = JTable()
-  internal val summaryTable = JTable()
+  private val table = JTable()
+  private val summaryTable = JTable()
   private val tabs = JTabbedPane()
   private val rawArea = JTextArea()
   private val rowSorter: TableRowSorter<PropTableModel>
@@ -58,8 +57,7 @@ class VitalsSectionPanel(private val section: VitalsSection) : SectionPanel(sect
   public override fun onSearch(searchText: String) {
     query = searchText
     rawLoaded = false
-    val filter: RowFilter<PropTableModel, Int>? = if (query.isEmpty()) null else
-      RowFilter.regexFilter("(?i)" + Pattern.quote(query))
+    val filter = vitalsRowFilter(query)
     rowSorter.rowFilter = filter
     summarySorter?.rowFilter = filter
     if (tabs.selectedIndex == 1) updateRaw()

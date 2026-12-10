@@ -17,7 +17,7 @@ import javax.swing.table.AbstractTableModel
 
 class RawDumpstateSectionPanel(private val section: RawDumpstateSection) :
   SectionPanel(section.sectionName, true) {
-  internal val table = JTable()
+  private val table = JTable()
   private val status = JLabel()
   private var worker: SwingWorker<IntArray, Unit>? = null
   private var targetOffset: Int? = null
